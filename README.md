@@ -19,6 +19,8 @@ Contents:
 - plasma-workspace/env: `ANDROID_HOME` and `PATH` for Flutter (FVM in `~/fvm`) and the Android SDK
   (`~/Android/Sdk`); Plasma reads it at login and hands it to every app in the session
   (log out and back in after a change)
+- applications: `Android Emulator` launcher in the app menu (starts the `pixel_8` emulator on its own,
+  not from VS Code or a terminal)
 
 Not copied to the home folder (`.chezmoiignore`): this README, `CLAUDE.md`, `old/` (earlier
 Hyprland setup, kept for reference).

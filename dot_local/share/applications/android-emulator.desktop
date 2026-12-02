@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Android Emulator
+Comment=Start the pixel_8 Android emulator (outside VS Code, so it doesn't share its memory)
+# `emulator` comes from PATH set in ~/.config/plasma-workspace/env/flutter.sh.
+Exec=emulator -avd pixel_8
+Icon=smartphone
+Categories=Development;
+StartupWMClass=Emulator

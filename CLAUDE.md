@@ -70,9 +70,21 @@ Açılış yöneticisi **GRUB** (2.16; `/boot/grub/grub.cfg`), initramfs **mkini
 - **`/etc/systemd/zram-generator.conf`**: eski sistemdeki `core/system_files/usr/lib/systemd/zram-generator.conf`'un aynısı: `[zram0]` `zram-size = min(ram, 8192)` (16 GB RAM'de 8 GB), `compression-algorithm = zstd`. Paket `/usr/lib`'e dosya koymuyor; `/etc` yöneticinin yeri.
 - Açılışta generator kendisi kuruyor; ilk sefer `systemctl daemon-reload` + `systemctl start systemd-zram-setup@zram0.service` ile yeniden başlatmadan açıldı.
 - swappiness gibi sysctl ayarı yapılmadı (eski sistemde de yoktu).
-- Disk swap yok. Kurulumdan kalma boş bir `@swap` btrfs alt birimi `/swap`'a bağlı (`/etc/fstab`); içinde dosya yok. Eski sistemdeki açık konu (zram arkasına 16 GB swapfile, hazırda bekletme) için hazır duruyor; istenmezse fstab satırı + alt birim silinebilir.
+- Disk takası: aşağıda "Takas: disk (2 Aralık)".
 - Geri almak: `sudo swapoff /dev/zram0; sudo rm /etc/systemd/zram-generator.conf; sudo systemctl daemon-reload`.
 - Kontrol: `zramctl` (zstd, 8G), `swapon --show`.
+
+### Takas: disk (2 Aralık 2026)
+
+Sahibinin isteği: zram'ın arkasına, en son kullanılan 24 GB disk takası. Sebep: aynı gün RAM doldu, systemd-oomd VS Code'un grubunu (emülatör, Gradle, Kotlin, Dart dahil) kapattı (bellek 14.8/16.4 GB, takas zram %91).
+- Kurulumdan kalma `@swap` btrfs alt birimi `/swap`'a bağlıydı (fstab), boştu. Ayrı alt birim olduğu için kök snapshot'larına girmiyor.
+- **`/swap/swapfile`** (24 GB): `sudo btrfs filesystem mkswapfile --size 24g --uuid clear /swap/swapfile` (btrfs'in kendi komutu: NOCOW + sıkıştırmasız + önceden ayrılmış; elle oluşturulan dosya btrfs'te takas olmaz). Sahibi çalıştırdı.
+- **`/etc/fstab`** sonuna: `/swap/swapfile  none  swap  defaults,pri=10  0 0`. zram önceliği 100, disk 10: önce zram dolar, disk en son. `sudo swapon -a` ile hemen açıldı.
+- Doğrulandı: `swapon --show` zram0 8G pri 100 + `/swap/swapfile` 24G pri 10; `free -h` takas 31 GiB.
+- **oomd'ye etkisi:** `ManagedOOMSwap=kill` %90'ı artık bütün takasın (32 GB) %90'ı; o sınıra gelmeden diskte takas yaparken yavaşlama olabilir. `user@` bellek baskısı kuralı (%50, 20 sn) aynen çalışıyor. Sorun olursa düşünülecek.
+- swappiness değiştirilmedi (60).
+- Hazırda bekletme (hibernate) için kullanılabilir (RAM'den büyük); yapılmadı (`resume=` + `resume_offset`, `btrfs inspect-internal map-swapfile -r`).
+- Geri almak: `sudo swapoff /swap/swapfile; sudo rm /swap/swapfile` ve fstab satırını sil.
 
 ### İşlemci zamanlayıcısı: bpfland (24 Kasım 2026)
 
@@ -116,7 +128,7 @@ Eski `core/services.txt` + `machines/nitro/services.txt` ile karşılaştırıld
 RAM dolunca donma yerine baskıyı yapan uygulamayı kapatır. Arch'ta hiçbir birime izleme ayarı yok; eski sistemdeki gibi Fedora'nın `systemd-oomd-defaults`'ının aynısı (nedenler eski CLAUDE.md "systemd-oomd"). systemd 262.
 
 - **`/etc/systemd/oomd.conf.d/10-oomd.conf`**: `DefaultMemoryPressureDurationSec=20s`.
-- **`/etc/systemd/system/-.slice.d/10-oomd.conf`**: `ManagedOOMSwap=kill` (zram %90 dolunca en çok takas kullanan kapatılır).
+- **`/etc/systemd/system/-.slice.d/10-oomd.conf`**: `ManagedOOMSwap=kill` (takasın tamamı, yani zram + 2 Aralık'tan beri disk, %90 dolunca en çok takas kullanan kapatılır).
 - **`/etc/systemd/system/user@.service.d/10-oomd.conf`**: `ManagedOOMMemoryPressure=kill`, `ManagedOOMMemoryPressureLimit=50%`.
 - **`/etc/systemd/user/-.slice.d/10-oomd.conf`**: aynı iki satır, **geçici çözüm** systemd#43174 (kullanıcı yöneticisi reload'da kök dilimini "auto" bildirip izlemeyi siliyor; 255–262'de var). Değerler `user@.service.d`'dekiyle aynı kalmalı. **Kalkar:** systemd düzeltince.
 - **`systemd-oomd.service` açıldı** (`enable --now`).

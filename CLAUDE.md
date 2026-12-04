@@ -36,6 +36,7 @@ Sahibi `/etc/vconsole.conf`'a `KEYMAP=trq` yazmıştı (sadece metin ekranı). G
 
 - **`/etc/modprobe.d/acer-nitro.conf`**: `options acer_wmi predator_v4=1` (eski sistemdeki `nos-acer.conf`'un aynısı; nedeni eski CLAUDE.md "Acer güç modları ve fanlar"). Güç modları, fan/ısı sensörleri, turbo tuşu. Fan hızını elle ayarlama (pwm) bununla açılmaz, yama gelince açılır.
 - **`power-profiles-daemon.service` açıldı** (`systemctl enable --now`): KDE'deki güç modu seçicisi bunu kullanıyor (eski sistemde de açıktı).
+- **Yama kabul edildi (sahibi 4 Aralık'ta gösterdi):** Ilpo Järvinen (pdx86 bakımcısı) `review-ilpo-next` dalına aldı, commit `feb1d9a649f90670e5a594c177e73fb76de0c872` ("platform/x86: acer-wmi: Add support for Acer Nitro AN16-51"). Sonra pdx86 `for-next` → bir sonraki birleştirme penceresinde Linus'a; 7.4 penceresi geçtiği için büyük ihtimalle Linux 7.5 (tahmini 2027 ilkbaharı). Cevap yazmak gerekmiyor. Fan pwm de DMI eşleşmesiyle gelecek.
 - Kalkar: yama Arch çekirdeğine gelince `/etc/modprobe.d/acer-nitro.conf` silinir (kontrol: `zstdcat (modinfo -n acer_wmi) | strings | grep AN16-51`).
 - Kontrol (yeniden başlattıktan sonra): `cat /sys/firmware/acpi/platform_profile_choices` → `low-power quiet balanced balanced-performance performance`; `powerprofilesctl`; turbo tuşu modları değiştiriyor.
 

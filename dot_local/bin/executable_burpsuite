@@ -1,0 +1,4 @@
+#!/bin/sh
+# The AUR burpsuite launcher runs $JAVA_HOME/bin/java; with JAVA_HOME unset that is the
+# system default (JDK 17, kept for Flutter). Burp needs Java 21+, so pin it here.
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk exec /usr/bin/burpsuite "$@"

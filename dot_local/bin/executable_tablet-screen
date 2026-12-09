@@ -1,7 +1,9 @@
 #!/bin/sh
 # Tablet as a second screen over Sunshine + Moonlight.
 #   on / off   start or stop Sunshine (it doesn't run otherwise)
-#   do / undo  Sunshine's prep hooks: add the virtual output on connect, remove it on disconnect
+#   left / right / above / below
+#              place the tablet next to the laptop panel (while the screen exists; KWin remembers it)
+#   do / undo  Sunshine's prep hooks: add the virtual output on connect, remove it when the session ends
 unit=app-dev.lizardbyte.app.Sunshine.service
 
 # Id of the Virtual-Tablet mode that isn't 60 Hz (empty if none).
@@ -11,7 +13,37 @@ fast_mode() {
         f && /Modes:/ { for (i = 2; i <= NF; i++) if ($i !~ /@60/) { split($i, a, ":"); print a[1]; exit } }'
 }
 
+# "X Y W H" of an output's logical geometry (empty if it doesn't exist).
+geometry() {
+    kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk -v name="$1" '
+        /^Output:/ { f = ($3 == name) }
+        f && /Geometry:/ { split($2, p, ","); split($3, s, "x"); print p[1], p[2], s[1], s[2]; exit }'
+}
+
+panel=eDP-1
+
 case "$1" in
+left|right|above|below)
+    t=$(geometry Virtual-Tablet)
+    if [ -z "$t" ]; then
+        echo "tablet-screen: no tablet screen right now (connect from Moonlight first)" >&2
+        exit 1
+    fi
+    set -- "$1" $(geometry "$panel") $t
+    # $2..$5 panel x y w h, $6..$9 tablet x y w h; the smaller side is centred on the other.
+    case "$1" in
+        left|right) d=$(( ($5 - $9) / 2 )) ;;
+        *)          d=$(( ($4 - $8) / 2 )) ;;
+    esac
+    if [ "$d" -ge 0 ]; then a=0; b=$d; else a=$(( -d )); b=0; fi
+    case "$1" in
+        right) pp="0,$a";    tp="$4,$b" ;;
+        left)  pp="$8,$a";   tp="0,$b" ;;
+        below) pp="$a,0";    tp="$b,$5" ;;
+        above) pp="$a,$9";   tp="$b,0" ;;
+    esac
+    kscreen-doctor "output.$panel.position.$pp" "output.Virtual-Tablet.position.$tp" >/dev/null 2>&1
+    ;;
 on)
     systemctl --user start "$unit"
     ip -4 -br addr | awk '$1 ~ /^enp0s20f0u/ { sub("/.*", "", $3); print "PC address on the USB link:", $3 }'
@@ -57,7 +89,7 @@ undo)
     pkill -f '^krfb-virtualmonitor --name Tablet' || true
     ;;
 *)
-    echo "usage: tablet-screen on|off|do|undo" >&2
+    echo "usage: tablet-screen on|off|left|right|above|below|do|undo" >&2
     exit 2
     ;;
 esac

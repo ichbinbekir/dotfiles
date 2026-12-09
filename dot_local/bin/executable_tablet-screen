@@ -46,7 +46,9 @@ left|right|above|below)
     ;;
 on)
     systemctl --user start "$unit"
-    ip -4 -br addr | awk '$1 ~ /^enp0s20f0u/ { sub("/.*", "", $3); print "PC address on the USB link:", $3 }'
+    # 10.56.67.2 is a fixed extra address from the NetworkManager profile "tablet-tether".
+    ip -4 -br addr | awk '$1 ~ /^enp0s20f0u/ { for (i = 3; i <= NF; i++) { sub("/.*", "", $i); a = a " " $i }
+                                              print "PC addresses on the USB link:" a }'
     ;;
 off)
     systemctl --user stop "$unit"

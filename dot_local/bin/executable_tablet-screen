@@ -1,0 +1,45 @@
+#!/bin/sh
+# Tablet as a second screen over Sunshine + Moonlight.
+#   on / off   start or stop Sunshine (it doesn't run otherwise)
+#   do / undo  Sunshine's prep hooks: add the virtual output on connect, remove it on disconnect
+unit=app-dev.lizardbyte.app.Sunshine.service
+
+case "$1" in
+on)
+    systemctl --user start "$unit"
+    ip -4 -br addr | awk '$1 ~ /^enp0s20f0u/ { sub("/.*", "", $3); print "PC address on the USB link:", $3 }'
+    ;;
+off)
+    systemctl --user stop "$unit"
+    "$0" undo
+    ;;
+do)
+    w=${SUNSHINE_CLIENT_WIDTH:-2880}
+    h=${SUNSHINE_CLIENT_HEIGHT:-1800}
+    # About 1440 logical pixels wide, scale in steps of 0.25.
+    scale=$(awk -v w="$w" 'BEGIN { s = int(w / 1440 * 4 + 0.5) / 4; if (s < 1) s = 1; print s }')
+    # krfb-virtualmonitor also starts a VNC server; ufw blocks it and the random password is never used.
+    # Its --scale option is ignored by KWin, so the scale is set with kscreen-doctor below.
+    pass=$(head -c 18 /dev/urandom | base64)
+    nohup krfb-virtualmonitor --name Tablet --resolution "${w}x${h}" \
+        --port 5910 --password "$pass" >/dev/null 2>&1 &
+    i=0
+    while [ $i -lt 50 ]; do
+        if kscreen-doctor -o 2>/dev/null | grep -q Virtual-Tablet; then
+            kscreen-doctor "output.Virtual-Tablet.scale.$scale" >/dev/null 2>&1
+            exit 0
+        fi
+        sleep 0.1
+        i=$((i + 1))
+    done
+    echo "tablet-screen: virtual output did not appear" >&2
+    exit 1
+    ;;
+undo)
+    pkill -f '^krfb-virtualmonitor --name Tablet' || true
+    ;;
+*)
+    echo "usage: tablet-screen on|off|do|undo" >&2
+    exit 2
+    ;;
+esac

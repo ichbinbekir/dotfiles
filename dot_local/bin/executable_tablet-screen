@@ -4,6 +4,13 @@
 #   do / undo  Sunshine's prep hooks: add the virtual output on connect, remove it on disconnect
 unit=app-dev.lizardbyte.app.Sunshine.service
 
+# Id of the Virtual-Tablet mode that isn't 60 Hz (empty if none).
+fast_mode() {
+    kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '
+        /^Output:/ { f = ($3 == "Virtual-Tablet") }
+        f && /Modes:/ { for (i = 2; i <= NF; i++) if ($i !~ /@60/) { split($i, a, ":"); print a[1]; exit } }'
+}
+
 case "$1" in
 on)
     systemctl --user start "$unit"
@@ -16,6 +23,7 @@ off)
 do)
     w=${SUNSHINE_CLIENT_WIDTH:-2880}
     h=${SUNSHINE_CLIENT_HEIGHT:-1800}
+    fps=${SUNSHINE_CLIENT_FPS:-60}
     # About 1440 logical pixels wide, scale in steps of 0.25.
     scale=$(awk -v w="$w" 'BEGIN { s = int(w / 1440 * 4 + 0.5) / 4; if (s < 1) s = 1; print s }')
     # krfb-virtualmonitor also starts a VNC server; ufw blocks it and the random password is never used.
@@ -26,7 +34,17 @@ do)
     i=0
     while [ $i -lt 50 ]; do
         if kscreen-doctor -o 2>/dev/null | grep -q Virtual-Tablet; then
-            kscreen-doctor "output.Virtual-Tablet.scale.$scale" >/dev/null 2>&1
+            set -- "output.Virtual-Tablet.scale.$scale"
+            # The virtual output only offers 60 Hz; add a custom mode for higher client fps.
+            if [ "$fps" -gt 60 ]; then
+                id=$(fast_mode)
+                if [ -z "$id" ]; then
+                    kscreen-doctor "output.Virtual-Tablet.addCustomMode.$w.$h.${fps}000.full" >/dev/null 2>&1
+                    id=$(fast_mode)
+                fi
+                [ -n "$id" ] && set -- "$@" "output.Virtual-Tablet.mode.$id"
+            fi
+            kscreen-doctor "$@" >/dev/null 2>&1
             exit 0
         fi
         sleep 0.1

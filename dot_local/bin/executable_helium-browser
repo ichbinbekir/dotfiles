@@ -1,0 +1,7 @@
+#!/bin/sh
+# Keep Helium on the Intel GPU only. Its GPU process otherwise opens the NVIDIA card through
+# EGL/Vulkan; once that card sleeps (runtime D3), waking it stalls the browser for 1-3 s
+# (seen when closing or opening YouTube tabs). Rendering already runs on Intel (renderD128).
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.json
+exec /usr/bin/helium-browser "$@"

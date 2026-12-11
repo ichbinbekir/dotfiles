@@ -3,8 +3,6 @@
 #   on / off   start or stop Sunshine (it doesn't run otherwise)
 #   left / right / above / below
 #              place the tablet next to the laptop panel (while the screen exists; KWin remembers it)
-#   keep-audio runs while Sunshine runs (started by "on"): when Sunshine makes its virtual sink
-#              the default on connect, switch the default back; picking it by hand still works
 #   do / undo  Sunshine's prep hooks: add the virtual output on connect, remove it when the session ends
 unit=app-dev.lizardbyte.app.Sunshine.service
 
@@ -48,40 +46,13 @@ left|right|above|below)
     ;;
 on)
     systemctl --user start "$unit"
-    systemctl --user is-active --quiet tablet-screen-audio ||
-        systemd-run --user --quiet --unit=tablet-screen-audio "$0" keep-audio
     # 10.56.67.2 is a fixed extra address from the NetworkManager profile "tablet-tether".
     ip -4 -br addr | awk '$1 ~ /^enp0s20f0u/ { for (i = 3; i <= NF; i++) { sub("/.*", "", $i); a = a " " $i }
                                               print "PC addresses on the USB link:" a }'
     ;;
 off)
-    systemctl --user stop "$unit" tablet-screen-audio
+    systemctl --user stop "$unit"
     "$0" undo
-    ;;
-keep-audio)
-    # Sunshine adds its sinks and sets the default right after; only a switch to a sunshine sink
-    # within 3 s of a new sink is undone, so choosing it later in the volume applet is kept.
-    last=$(pactl get-default-sink)
-    armed=0
-    pactl subscribe | while read -r ev; do
-        case "$ev" in
-        *"'new' on sink"*)
-            armed=$(date +%s)
-            ;;
-        *"on server"*)
-            cur=$(pactl get-default-sink)
-            case "$cur" in
-            sink-sunshine-*)
-                if [ $(( $(date +%s) - armed )) -le 3 ] && [ -n "$last" ]; then
-                    pactl set-default-sink "$last"
-                    armed=0
-                fi
-                ;;
-            *) last=$cur ;;
-            esac
-            ;;
-        esac
-    done
     ;;
 do)
     w=${SUNSHINE_CLIENT_WIDTH:-2880}
@@ -120,7 +91,7 @@ undo)
     pkill -f '^krfb-virtualmonitor --name Tablet' || true
     ;;
 *)
-    echo "usage: tablet-screen on|off|left|right|above|below|keep-audio|do|undo" >&2
+    echo "usage: tablet-screen on|off|left|right|above|below|do|undo" >&2
     exit 2
     ;;
 esac

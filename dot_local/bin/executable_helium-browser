@@ -4,4 +4,13 @@
 # (seen when closing or opening YouTube tabs). Rendering already runs on Intel (renderD128).
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.json
+
+# Workaround for https://github.com/imputnet/helium/issues/3173 (YouTube stops at 0:59): present
+# Helium as Edge. A Vivaldi user agent also helps, but WhatsApp Web refuses it. The Chromium
+# version is read from the binary so it stays current. Remove this block once the bug is fixed.
+major=$(/opt/helium-browser-bin/helium --version 2>/dev/null | sed -n 's/.*Chromium \([0-9]*\)\..*/\1/p')
+if [ -n "$major" ]; then
+    set -- "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36 Edg/$major.0.0.0" "$@"
+fi
+
 exec /usr/bin/helium-browser "$@"

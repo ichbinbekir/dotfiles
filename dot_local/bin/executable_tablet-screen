@@ -20,6 +20,26 @@ geometry() {
         f && /Geometry:/ { split($2, p, ","); split($3, s, "x"); print p[1], p[2], s[1], s[2]; exit }'
 }
 
+# The PC's DHCP address changes on every replug, so the NetworkManager profile "tablet-tether" also
+# holds a fixed one for Moonlight. Android sometimes picks a new subnet for the tether; move the fixed
+# address (x.y.z.2) into the current one and print it.
+fix_address() {
+    set -- $(ip -4 route show default | awk '$5 ~ /^enp0s20f0u/ { print $5, $3; exit }')
+    if [ -z "$2" ]; then
+        echo "tablet-screen: no USB tether (turn on USB tethering on the tablet, then run this again)" >&2
+        return 1
+    fi
+    host=2
+    [ "${2##*.}" = 2 ] && host=3
+    want=${2%.*}.$host
+    if [ "$(nmcli -g ipv4.addresses connection show tablet-tether)" != "$want/24" ]; then
+        nmcli connection modify tablet-tether ipv4.addresses "$want/24" &&
+            nmcli device reapply "$1" >/dev/null || return 1
+        echo "The tablet's subnet changed: add the PC in Moonlight again with the address below."
+    fi
+    echo "Moonlight address: $want"
+}
+
 panel=eDP-1
 
 case "$1" in
@@ -46,9 +66,7 @@ left|right|above|below)
     ;;
 on)
     systemctl --user start "$unit"
-    # 10.56.67.2 is a fixed extra address from the NetworkManager profile "tablet-tether".
-    ip -4 -br addr | awk '$1 ~ /^enp0s20f0u/ { for (i = 3; i <= NF; i++) { sub("/.*", "", $i); a = a " " $i }
-                                              print "PC addresses on the USB link:" a }'
+    fix_address
     ;;
 off)
     systemctl --user stop "$unit"
